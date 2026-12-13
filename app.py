@@ -3,8 +3,9 @@ from deep_translator import MyMemoryTranslator
 from PIL import Image
 import pytesseract
 import os
+import textwrap
 
-# Windows laptop ke liye Tesseract path
+# Tesseract setup for Windows
 if os.name == "nt":
     windows_path = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
     if os.path.exists(windows_path):
@@ -30,29 +31,76 @@ ocr_codes = {
     "Italian": "ita"
 }
 
+# Long text translation function
+def translate_long_text(text, source, target):
+
+    chunks = textwrap.wrap(
+        text,
+        width=450,
+        break_long_words=True,
+        break_on_hyphens=False
+    )
+
+    translator = MyMemoryTranslator(
+        source=source,
+        target=target
+    )
+
+    results = []
+
+    for chunk in chunks:
+        translated = translator.translate(chunk)
+        results.append(translated)
+
+    return "\n".join(results)
+
+
+# TEXT TRANSLATOR
 st.subheader("🌐 TEXT TRANSLATOR")
 
-source = st.selectbox("Translate from", list(languages.keys()))
-target = st.selectbox("Translate to", list(languages.keys()), index=1)
+source = st.selectbox(
+    "Translate from",
+    list(languages.keys())
+)
 
-text = st.text_area("Enter your text", height=130)
+target = st.selectbox(
+    "Translate to",
+    list(languages.keys()),
+    index=1
+)
+
+text = st.text_area(
+    "Enter your text",
+    height=130
+)
 
 if st.button("Translate Text"):
+
     if text.strip():
         try:
-            result = MyMemoryTranslator(
-                source=languages[source],
-                target=languages[target]
-            ).translate(text)
+            with st.spinner("Translating..."):
+                result = translate_long_text(
+                    text,
+                    languages[source],
+                    languages[target]
+                )
 
             st.success("Translation complete!")
-            st.text_area("Translated Text", result, height=130)
+
+            st.text_area(
+                "Translated Text",
+                result,
+                height=200
+            )
 
         except Exception as e:
             st.error(f"Translation error: {e}")
+
     else:
         st.warning("Please enter some text.")
 
+
+# PHOTO TRANSLATOR
 st.divider()
 st.subheader("📷 PHOTO TRANSLATOR")
 
@@ -70,9 +118,11 @@ if photo is None:
     )
 
 if photo:
+
     st.image(photo, use_container_width=True)
 
     if st.button("Read and Translate Photo"):
+
         try:
             image = Image.open(photo)
 
@@ -81,36 +131,47 @@ if photo:
             selected_ocr = ocr_codes[photo_language]
 
             if selected_ocr not in available:
+
                 st.error(
-                    f"{photo_language} OCR language data is missing. "
-                    "Please check packages.txt."
-                )
-            else:
-                extracted = pytesseract.image_to_string(
-                    image,
-                    lang=selected_ocr,
-                    config="--psm 6"
+                    f"{photo_language} OCR language data is missing."
                 )
 
+            else:
+
+                with st.spinner("Reading photo..."):
+
+                    extracted = pytesseract.image_to_string(
+                        image,
+                        lang=selected_ocr,
+                        config="--psm 6"
+                    )
+
                 if extracted.strip():
+
                     st.subheader("Text found in photo")
+
                     st.text_area(
                         "Extracted text",
                         extracted,
                         height=150
                     )
 
-                    translated = MyMemoryTranslator(
-                        source=languages[photo_language],
-                        target=languages[target]
-                    ).translate(extracted)
+                    with st.spinner("Translating photo text..."):
+
+                        translated = translate_long_text(
+                            extracted,
+                            languages[photo_language],
+                            languages[target]
+                        )
 
                     st.subheader("Translated Photo Text")
+
                     st.text_area(
                         "Translation",
                         translated,
-                        height=150
+                        height=200
                     )
+
                 else:
                     st.warning(
                         "No text found. Please try a clearer photo."
