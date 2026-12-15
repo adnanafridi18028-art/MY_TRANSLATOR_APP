@@ -2,3 +2,5 @@ streamlit
 deep-translator
 pillow
 pytesseract
+SpeechRecognition
+gTTS
